@@ -11,3 +11,5 @@ __pycache__/
 
 # RNNoise models (large binary files)
 *.rnnn
+
+.claude/
