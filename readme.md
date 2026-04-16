@@ -2,64 +2,67 @@
 
 *Romain Chiappinelli & Claude Sonnet — April 2026*
 
-Simple MP3 noise removal script combining RNNoise (AI) and noisereduce (spectral subtraction).
+MP3 noise removal script combining RNNoise, noisereduce, and DeepFilterNet.
 
 ## Setup
 
 ```bash
-# Create and activate virtual environment
-python3 -m venv venv
-source venv/bin/activate
+# Install system dependencies
+brew install python@3.12 ffmpeg
 
-# Install dependencies
-pip install soundfile numpy scipy noisereduce
-
-# Install ffmpeg
-brew install ffmpeg
+# First run auto-creates the venv and installs all Python packages
+./denoise --help
 ```
 
-You also need a `.rnnn` RNNoise model file (e.g. `sh.rnnn` or `bd.rnnn`) placed in the same directory. Models are available from the [rnnoise-models](https://github.com/GregorR/rnnoise-models) repository.
+The `denoise` script bootstraps everything automatically on a fresh machine. No manual `pip install` needed.
+
+For RNNoise methods (`twopass`, `rnnoise`) you also need a `.rnnn` model file (e.g. `sh.rnnn`) placed in the project directory. Models are available from the [rnnoise-models](https://github.com/GregorR/rnnoise-models) repository.
 
 ## Usage
 
 ```bash
-# Default: two-pass (RNNoise mix 0.8, then noisereduce strength 0.95) with auto noise detection
-python denoise_audio.py input.mp3 output.mp3
+# Default: DeepFilterNet at 90 dB attenuation
+./denoise input.mp3 output.mp3
 
-# Specify noise section manually instead of auto-detecting
-python denoise_audio.py input.mp3 output.mp3 --noise-at 00:15 00:25
+# Tune DeepFilterNet aggressiveness (lower = more conservative)
+./denoise input.mp3 output.mp3 --method deepfilter --atten-lim 30
 
-# RNNoise only
-python denoise_audio.py input.mp3 output.mp3 --method rnnoise
+# Two-pass: RNNoise then noisereduce (auto-detects noise section)
+./denoise input.mp3 output.mp3 --method twopass
 
-# noisereduce only
-python denoise_audio.py input.mp3 output.mp3 --method noisereduce
+# Two-pass with manual noise section and tuned parameters
+./denoise input.mp3 output.mp3 --method twopass --noise-at 00:15 00:25 --mix 0.8 --strength 0.95
 
-# Tune the two-pass parameters
-python denoise_audio.py input.mp3 output.mp3 --mix 0.8 --strength 0.95
+# RNNoise only (no noise section needed)
+./denoise input.mp3 output.mp3 --method rnnoise
 
-# Use a different RNNoise model
-python denoise_audio.py input.mp3 output.mp3 --model ./bd.rnnn
+# RNNoise with a different model
+./denoise input.mp3 output.mp3 --method rnnoise --model ./bd.rnnn
 
-# Adjust silence detection threshold (lower = stricter, default: -15 dB)
-python denoise_audio.py input.mp3 output.mp3 --silence-threshold -20
+# noisereduce only with manual noise section
+./denoise input.mp3 output.mp3 --method noisereduce --noise-at 00:15 00:25
+
+# noisereduce with auto noise detection (adjust threshold if not found)
+./denoise input.mp3 output.mp3 --method noisereduce --silence-threshold -20
 ```
 
 ## Methods
 
 | Method | Description | Requires |
 |---|---|---|
-| `twopass` (default) | RNNoise then noisereduce | `.rnnn` model |
+| `twopass` | RNNoise then noisereduce | `.rnnn` model |
 | `rnnoise` | AI-based, no noise section needed | `.rnnn` model |
 | `noisereduce` | Spectral subtraction | Pure noise section (auto or manual) |
+| `deepfilter` (default) | DeepFilterNet deep learning model, no noise section needed | — |
 
 ## Options
 
 | Option | Default | Description |
 |---|---|---|
-| `--method` | `twopass` | Denoising method |
+| `--method` | `deepfilter` | Denoising method |
 | `--model` | `./sh.rnnn` | Path to RNNoise model file |
 | `--mix` | `0.8` | RNNoise blend (1.0 = full denoise, 0.0 = original) |
 | `--strength` | `0.95` | noisereduce strength (0.0–1.0) |
 | `--noise-at` | auto | Manual noise section, e.g. `01:20 01:25` |
 | `--silence-threshold` | `-15` | dB threshold for auto noise detection |
+| `--atten-lim` | `90` | DeepFilterNet max attenuation in dB |

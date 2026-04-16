@@ -2,13 +2,14 @@
 """
 MP3 noise removal script.
 
-Three methods available:
+Methods available:
   - twopass     (default): RNNoise first, then noisereduce — best quality
   - rnnoise               : AI-based only, no noise section needed
   - noisereduce           : spectral subtraction only
+  - deepfilter            : DeepFilterNet deep learning model, no noise section needed
 
 Install dependencies:
-    pip install soundfile numpy scipy noisereduce
+    pip install soundfile numpy scipy noisereduce deepfilternet
     brew install ffmpeg
 """
 
@@ -169,14 +170,51 @@ def denoise_noisereduce(input_path: str, output_path: str,
         wav_to_mp3(wav_out, output_path)
 
 
+def denoise_deepfilter(input_path: str, output_path: str, atten_lim_db: float = 100.0):
+    """
+    Denoise using DeepFilterNet (deep learning, no noise profile needed).
+
+    DeepFilterNet operates at 48 kHz natively; input is resampled automatically.
+    On first run it downloads the model weights (~30 MB).
+
+    Args:
+        input_path:   Path to the input MP3 file.
+        output_path:  Path to save the denoised MP3 file.
+        atten_lim_db: Maximum noise attenuation in dB. Lower = more conservative
+                      (less risk of speech artefacts). 100 = full suppression.
+    """
+    try:
+        from df.enhance import enhance, init_df, load_audio, save_audio
+    except ImportError:
+        print("ERROR: deepfilternet not installed. Run: pip install deepfilternet")
+        sys.exit(1)
+
+    print(f"  Reducing noise with DeepFilterNet (atten_lim_db: {atten_lim_db})...")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        wav_in  = os.path.join(tmp, "input.wav")
+        wav_out = os.path.join(tmp, "output.wav")
+
+        model, df_state, _ = init_df()
+
+        # Resample to DeepFilterNet's native rate (48 kHz for DFN2/3)
+        mp3_to_wav(input_path, wav_in, sample_rate=df_state.sr())
+
+        audio, _ = load_audio(wav_in, sr=df_state.sr())
+        enhanced  = enhance(model, df_state, audio, atten_lim_db=atten_lim_db)
+        save_audio(wav_out, enhanced, df_state.sr())
+
+        wav_to_mp3(wav_out, output_path)
+
+
 if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="Remove noise from an MP3 file.")
     parser.add_argument("input",  help="Input MP3 file")
     parser.add_argument("output", help="Output MP3 file")
-    parser.add_argument("--method", choices=["twopass", "rnnoise", "noisereduce"], default="twopass",
-                        help="Denoising method (default: twopass)")
+    parser.add_argument("--method", choices=["twopass", "rnnoise", "noisereduce", "deepfilter"], default="deepfilter",
+                        help="Denoising method (default: deepfilter)")
     parser.add_argument("--model", default="./sh.rnnn",
                         help="Path to the .rnnn model file for RNNoise (default: ./sh.rnnn)")
     parser.add_argument("--mix", type=float, default=0.8,
@@ -187,6 +225,8 @@ if __name__ == "__main__":
                         help="Start and end of the noise reference section, e.g. --noise-at 01:20 01:25")
     parser.add_argument("--silence-threshold", type=float, default=-15.0,
                         help="Volume threshold in dB for silence detection (default: -15)")
+    parser.add_argument("--atten-lim", type=float, default=90.0,
+                        help="DeepFilterNet max attenuation in dB (default: 90, lower = less aggressive)")
 
     args = parser.parse_args()
 
@@ -228,5 +268,8 @@ if __name__ == "__main__":
                             noise_start_sec=noise_start,
                             noise_end_sec=noise_end,
                             prop_decrease=args.strength)
+
+    elif args.method == "deepfilter":
+        denoise_deepfilter(args.input, args.output, atten_lim_db=args.atten_lim)
 
     print(f"Saved denoised audio to: {args.output}")
