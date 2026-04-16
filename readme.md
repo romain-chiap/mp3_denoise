@@ -24,29 +24,26 @@ For RNNoise methods (`twopass`, `rnnoise`) you also need a `.rnnn` model file (e
 # Default: DeepFilterNet at 90 dB attenuation
 ./denoise input.mp3 output.mp3
 
-# DeepFilterNet — best quality, no noise section needed
-./denoise input.mp3 output.mp3 --method deepfilter
-
-# Specify noise section manually instead of auto-detecting
-./denoise input.mp3 output.mp3 --noise-at 00:15 00:25
-
-# RNNoise only
-./denoise input.mp3 output.mp3 --method rnnoise
-
-# noisereduce only
-./denoise input.mp3 output.mp3 --method noisereduce
-
-# Tune two-pass parameters
-./denoise input.mp3 output.mp3 --mix 0.8 --strength 0.95
-
-# Tune DeepFilterNet aggressiveness (lower = more conservative, default: 100)
+# Tune DeepFilterNet aggressiveness (lower = more conservative)
 ./denoise input.mp3 output.mp3 --method deepfilter --atten-lim 30
 
-# Use a different RNNoise model
-./denoise input.mp3 output.mp3 --model ./bd.rnnn
+# Two-pass: RNNoise then noisereduce (auto-detects noise section)
+./denoise input.mp3 output.mp3 --method twopass
 
-# Adjust silence detection threshold (lower = stricter, default: -15 dB)
-./denoise input.mp3 output.mp3 --silence-threshold -20
+# Two-pass with manual noise section and tuned parameters
+./denoise input.mp3 output.mp3 --method twopass --noise-at 00:15 00:25 --mix 0.8 --strength 0.95
+
+# RNNoise only (no noise section needed)
+./denoise input.mp3 output.mp3 --method rnnoise
+
+# RNNoise with a different model
+./denoise input.mp3 output.mp3 --method rnnoise --model ./bd.rnnn
+
+# noisereduce only with manual noise section
+./denoise input.mp3 output.mp3 --method noisereduce --noise-at 00:15 00:25
+
+# noisereduce with auto noise detection (adjust threshold if not found)
+./denoise input.mp3 output.mp3 --method noisereduce --silence-threshold -20
 ```
 
 ## Methods
